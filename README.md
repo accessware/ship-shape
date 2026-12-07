@@ -1,8 +1,8 @@
 # ship-shape
 
 Auto-updater library for wxDragon desktop apps on Windows, macOS, and Linux. It checks GitHub
-Releases for a newer version, shows the update dialogs, downloads and verifies the update,
-installs it, and relaunches the app.
+Releases or a self-hosted feed for a newer version, offers the update, verifies and installs it,
+and relaunches the app.
 
 ## Features
 
@@ -107,6 +107,38 @@ must list commits newest first, one per line, as a short hash of seven character
 
 The update dialog shows only the commits newer than the running build, or every line when the
 running commit is no longer in the list. Assets are named as on the stable channel.
+
+## Self-hosted release feed
+
+Use `UpdaterConfig::new_for_feed` with the absolute HTTPS URL of a JSON manifest. Pass
+`UpdateChannel::Stable` to the normal update check. The client compares semantic versions, including
+beta builds. Serve a feed per channel, platform, architecture, and install kind as needed.
+
+```rust
+let config = UpdaterConfig::new_for_feed(
+    "https://downloads.example.com/windows/x64/beta/latest.json",
+    "myapp",
+    "My App",
+    "RWQ...minisign-public-key...",
+    "1.0.0-beta.16",
+)
+.with_install_kind(InstallKind::Portable);
+```
+
+```json
+{
+  "version": "1.0.0-beta.17",
+  "download_url": "https://downloads.example.com/windows/x64/myapp-1.0.0-beta.17.zip",
+  "sha256": "<64 hexadecimal digits from the published ZIP>",
+  "release_notes": "Fix playback."
+}
+```
+
+Sign the exact manifest bytes with `minisign -Sm latest.json` and serve `latest.json.minisig` beside it.
+ShipShape verifies the manifest with the configured public key and checks the downloaded asset against
+the signed SHA-256. `release_notes` is optional Markdown. Upload the artifact at a new, versioned URL
+before publishing the manifest and its signature, and keep that artifact URL immutable. A manifest and
+signature from different publishes will fail verification.
 
 ## Quitting for an update
 
