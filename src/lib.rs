@@ -6,6 +6,7 @@ mod github;
 mod http;
 mod platform;
 mod relaunch;
+mod release_feed;
 pub mod ui;
 mod version;
 

@@ -3,6 +3,7 @@ use patois::t;
 use crate::{
 	UpdateError, UpdaterConfig,
 	github::{self, AssetPair, GithubRelease},
+	release_feed,
 	version::{Version, parse_semver},
 };
 
@@ -11,7 +12,7 @@ const SHORT_HASH_LEN: usize = 7;
 /// Which release stream to check against.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum UpdateChannel {
-	/// Compare semver tags against the latest GitHub release.
+	/// Compare semantic versions using a GitHub release or a self-hosted feed.
 	#[default]
 	Stable,
 	/// Compare short commit hashes against a rolling `"latest"` pre-release tag.
@@ -25,7 +26,7 @@ pub struct UpdateAvailableResult {
 	pub latest_version: String,
 	/// URL of the release asset for this platform and install kind.
 	pub download_url: String,
-	/// URL of the minisign signature for `download_url`.
+	/// URL of the minisign signature for the asset or self-hosted manifest.
 	pub signature_url: String,
 	/// Markdown release notes. On the dev channel, only the commits newer than the running build.
 	pub release_notes: String,
@@ -43,14 +44,22 @@ pub enum UpdateCheckOutcome {
 /// Check whether an update is available for the app described by `config`.
 ///
 /// [`UpdateChannel::Stable`] compares [`UpdaterConfig::current_version`] against the latest
-/// release tag. [`UpdateChannel::Dev`] compares [`UpdaterConfig::current_commit`] against the
-/// rolling `"latest"` release.
+/// release version. [`UpdateChannel::Dev`] compares [`UpdaterConfig::current_commit`] against the
+/// rolling GitHub `"latest"` release.
 ///
 /// # Errors
 ///
 /// Returns [`UpdateError`] on network failure, HTTP error, invalid version strings, or missing
 /// release assets.
 pub fn check_for_updates(config: &UpdaterConfig, channel: UpdateChannel) -> Result<UpdateCheckOutcome, UpdateError> {
+	if let Some(url) = &config.release_feed_url {
+		return match channel {
+			UpdateChannel::Stable => release_feed::check(config, url),
+			UpdateChannel::Dev => {
+				Err(UpdateError::InvalidResponse(t("Self-hosted feeds require the stable update channel.")))
+			}
+		};
+	}
 	match channel {
 		UpdateChannel::Stable => check_stable(config),
 		UpdateChannel::Dev => check_dev(config),

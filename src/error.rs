@@ -13,7 +13,7 @@ pub enum UpdateError {
 	Http(u16),
 	/// The connection failed or timed out.
 	Network(String),
-	/// The GitHub API returned something unexpected.
+	/// The update server returned something unexpected.
 	InvalidResponse(String),
 	/// The release has no asset matching this platform and install kind.
 	NoDownload(String),
