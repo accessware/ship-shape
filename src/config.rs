@@ -1,4 +1,8 @@
-use std::ffi::OsString;
+use std::{
+	ffi::OsString,
+	fmt::{self, Debug, Formatter},
+	sync::Arc,
+};
 
 /// How the running copy of the app was installed. Selects which release asset to download and how
 /// to apply it.
@@ -16,6 +20,22 @@ pub enum InstallKind {
 impl From<homeport::InstallKind> for InstallKind {
 	fn from(kind: homeport::InstallKind) -> Self {
 		if kind.is_portable() { Self::Portable } else { Self::Installer }
+	}
+}
+
+/// What the app does when the user says no to an update.
+#[derive(Clone)]
+pub struct DeclinedHandler(Arc<dyn Fn() + Send + Sync>);
+
+impl DeclinedHandler {
+	pub(crate) fn call(&self) {
+		(self.0)();
+	}
+}
+
+impl Debug for DeclinedHandler {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.write_str("DeclinedHandler")
 	}
 }
 
@@ -63,6 +83,7 @@ pub struct UpdaterConfig {
 	/// Use this for an explicit configuration directory that must survive a Launch Services launch.
 	/// Ignored on other platforms. Values are passed as arguments, never as shell source.
 	pub macos_relaunch_env: Vec<(String, OsString)>,
+	pub(crate) declined_handler: Option<DeclinedHandler>,
 }
 
 impl UpdaterConfig {
@@ -89,6 +110,7 @@ impl UpdaterConfig {
 			installer_asset_suffix: None,
 			installer_args: vec!["/silent".into()],
 			macos_relaunch_env: Vec::new(),
+			declined_handler: None,
 		}
 	}
 
@@ -138,6 +160,15 @@ impl UpdaterConfig {
 		S: Into<String>,
 	{
 		self.installer_args = args.into_iter().map(Into::into).collect();
+		self
+	}
+
+	/// Calls `handler` on the UI thread when the user says no to an update, or closes the dialog
+	/// that offers it, so the app can wait before it checks again. Cancelling a download the user
+	/// said yes to does not call it.
+	#[must_use]
+	pub fn with_declined_handler(mut self, handler: impl Fn() + Send + Sync + 'static) -> Self {
+		self.declined_handler = Some(DeclinedHandler(Arc::new(handler)));
 		self
 	}
 

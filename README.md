@@ -52,6 +52,13 @@ Use `CheckTrigger::Automatic` for a background check, such as one at startup: on
 update shows a dialog. `CheckTrigger::Manual` is for when the user asks, and also reports that the
 app is up to date or that the check failed. Starting a check while another is running does nothing.
 
+To wait a while before asking again after the user says no, set a handler that notes the time, and
+skip your automatic checks until the wait is over:
+
+```rust
+let config = config.with_declined_handler(|| save_time_declined());
+```
+
 Once your main window is first shown at startup, let a relaunch after an update come to the front:
 
 ```rust

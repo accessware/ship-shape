@@ -209,6 +209,10 @@ fn offer_update(
 	tracing::info!(accepted, "update offered");
 	if accepted {
 		start_download(config, check, parent, result, on_exit);
+	} else if let Some(handler) = &config.declined_handler {
+		// Freed first, so the handler can start a check of its own.
+		drop(check);
+		handler.call();
 	}
 }
 
