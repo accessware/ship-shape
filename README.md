@@ -138,7 +138,13 @@ Sign the exact manifest bytes with `minisign -Sm latest.json` and serve `latest.
 ShipShape verifies the manifest with the configured public key and checks the downloaded asset against
 the signed SHA-256. `release_notes` is optional Markdown. Upload the artifact at a new, versioned URL
 before publishing the manifest and its signature, and keep that artifact URL immutable. A manifest and
-signature from different publishes will fail verification.
+signature from different publishes will fail verification. Keep the previous artifact available for a
+while too, since an app that has already offered it downloads that one.
+
+- The artifact's file name can contain only ASCII letters, digits, `-`, `_`, `.`, and `+`.
+- The manifest doesn't say which app, channel, platform, or architecture it's for. Use a separate
+  signing key for each app and channel, or whoever controls the server can offer one feed's update to
+  another feed's users.
 
 ## Quitting for an update
 

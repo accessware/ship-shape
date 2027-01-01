@@ -16,13 +16,13 @@ const FEED_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_MANIFEST_BYTES: u64 = 256 * 1024;
 
 #[derive(Debug, Deserialize)]
-pub struct Manifest {
+struct Manifest {
 	version: String,
 	#[serde(default)]
 	release_notes: String,
-	pub download_url: String,
+	download_url: String,
 	#[serde(deserialize_with = "deserialize_sha256")]
-	pub sha256: [u8; 32],
+	sha256: [u8; 32],
 }
 
 pub fn check(config: &UpdaterConfig, url: &str) -> Result<UpdateCheckOutcome, UpdateError> {
@@ -30,7 +30,7 @@ pub fn check(config: &UpdaterConfig, url: &str) -> Result<UpdateCheckOutcome, Up
 	available(config, manifest, signature_url)
 }
 
-pub fn fetch(config: &UpdaterConfig, url: &str) -> Result<(Manifest, String), UpdateError> {
+fn fetch(config: &UpdaterConfig, url: &str) -> Result<(Manifest, String), UpdateError> {
 	let uri = https_uri(url)?;
 	if uri.query().is_some() {
 		return Err(UpdateError::InvalidResponse(t("The release feed URL cannot contain a query string.")));
@@ -91,6 +91,7 @@ fn available(
 		download_url: manifest.download_url,
 		signature_url,
 		release_notes: manifest.release_notes,
+		sha256: Some(manifest.sha256),
 	}))
 }
 
@@ -100,8 +101,13 @@ pub fn asset_file_name(config: &UpdaterConfig, url: &str) -> Result<String, Upda
 	let (_, ext) = platform::asset_name_parts(config.install_kind);
 	let suffix = format!(".{}", ext.to_ascii_lowercase());
 	let has_extension = file_name.to_ascii_lowercase().strip_suffix(&suffix).is_some_and(|stem| !stem.is_empty());
-	if !has_extension || !file_name.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte)) {
+	if !has_extension {
 		return Err(UpdateError::NoDownload(t("The release manifest does not name a file for this install kind.")));
+	}
+	if !file_name.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_.+".contains(&byte)) {
+		return Err(UpdateError::InvalidResponse(t(
+			"The file name in the release manifest can only contain letters, digits, and the characters - _ . +",
+		)));
 	}
 	Ok(file_name.to_owned())
 }
@@ -153,6 +159,7 @@ mod tests {
 		assert_eq!(update.latest_version, "1.0.0-beta.17");
 		assert_eq!(update.release_notes, "Fix playback.");
 		assert_eq!(update.signature_url, signature_url);
+		assert_eq!(update.sha256, Some(parse_manifest(MANIFEST).unwrap().sha256));
 
 		for version in ["1.0.0-beta.17", "1.0.0", "1.0.1"] {
 			let outcome =
@@ -168,7 +175,11 @@ mod tests {
 		let http = format!("http://updates.example.com/test.{ext}");
 		let encoded_filename = format!("https://updates.example.com/test%2Ffile.{ext}");
 		assert!(matches!(asset_file_name(&installed, &http), Err(UpdateError::InvalidResponse(_))));
-		assert!(matches!(asset_file_name(&installed, &encoded_filename), Err(UpdateError::NoDownload(_))));
+		assert!(matches!(asset_file_name(&installed, &encoded_filename), Err(UpdateError::InvalidResponse(_))));
+		let other_kind = "https://updates.example.com/test.other";
+		assert!(matches!(asset_file_name(&installed, other_kind), Err(UpdateError::NoDownload(_))));
+		let build_metadata = format!("https://updates.example.com/test-1.0.0+5.{ext}");
+		assert_eq!(asset_file_name(&installed, &build_metadata).unwrap(), format!("test-1.0.0+5.{ext}"));
 		assert!(
 			parse_manifest(br#"{"version":"1.0.0","download_url":"https://example.com/app.zip","sha256":"x"}"#)
 				.is_err()

@@ -242,7 +242,7 @@ fn start_download(
 
 /// Downloads and verifies the update, moving the download window's gauge as it goes.
 fn fetch(config: &UpdaterConfig, result: &UpdateAvailableResult, progress: &Progress) -> Result<PathBuf, UpdateError> {
-	download_update_file(config, &result.download_url, &result.signature_url, progress.cancel_flag(), |done, total| {
+	download_update_file(config, result, progress.cancel_flag(), |done, total| {
 		progress.set(done, Some(total));
 	})
 }

@@ -10,7 +10,7 @@ use minisign_verify::{PublicKey, Signature};
 use patois::t;
 use sha2::{Digest, Sha256};
 
-use crate::{UpdateError, UpdaterConfig, http, platform, release_feed};
+use crate::{UpdateAvailableResult, UpdateError, UpdaterConfig, http, platform, release_feed};
 
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_mins(10);
 const CHUNK_SIZE: usize = 8192;
@@ -26,11 +26,12 @@ impl Drop for TempDownload {
 	}
 }
 
-/// Download `url`, verify it against its minisign signature or signed release manifest, and return its local path.
+/// Download `update`, verify it, and return the local path of the verified file.
 ///
-/// For a self-hosted feed, `signature_url` refers to the manifest's detached signature.
-/// `progress_callback(downloaded, total)` is called after each chunk. The total may be zero if
-/// the server omits `Content-Length`.
+/// A GitHub release asset is verified against its own minisign signature. An asset from a
+/// self-hosted feed is verified against the SHA-256 in the signed manifest that offered it, so a
+/// release published in the meantime doesn't matter. `progress_callback(downloaded, total)` is
+/// called after each chunk; `total` may be 0 if the server does not send `Content-Length`.
 ///
 /// `cancelled` is polled between network operations and after every chunk read; as soon as it is
 /// set to `true` the download stops, any partially written file is removed, and
@@ -49,23 +50,19 @@ impl Drop for TempDownload {
 /// verification failure.
 pub fn download_update_file(
 	config: &UpdaterConfig,
-	url: &str,
-	signature_url: &str,
+	update: &UpdateAvailableResult,
 	cancelled: &AtomicBool,
 	mut progress_callback: impl FnMut(u64, u64),
 ) -> Result<PathBuf, UpdateError> {
+	let url = update.download_url.as_str();
 	let started = Instant::now();
 	tracing::info!(url, "downloading update");
-	let (http, file_name, integrity) = if let Some(feed_url) = &config.release_feed_url {
-		let (manifest, expected_signature_url) = release_feed::fetch(config, feed_url)?;
-		if manifest.download_url != url || expected_signature_url != signature_url {
-			return Err(UpdateError::Verification(t("The release feed changed. Check for updates again.")));
-		}
+	let (http, file_name, integrity) = if let Some(sha256) = update.sha256 {
 		let file_name = release_feed::asset_file_name(config, url)?;
-		(http::https_agent(DOWNLOAD_TIMEOUT), file_name, Integrity::Sha256(manifest.sha256))
+		(http::https_agent(DOWNLOAD_TIMEOUT), file_name, Integrity::Sha256(sha256))
 	} else {
 		let http = http::agent(DOWNLOAD_TIMEOUT);
-		let (key, signature) = fetch_signature(config, &http, signature_url)?;
+		let (key, signature) = fetch_signature(config, &http, &update.signature_url)?;
 		let file_name = url.rsplit('/').next().unwrap_or("update.bin").to_owned();
 		(http, file_name, Integrity::Minisign(key, Box::new(signature)))
 	};

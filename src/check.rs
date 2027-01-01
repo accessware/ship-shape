@@ -30,6 +30,8 @@ pub struct UpdateAvailableResult {
 	pub signature_url: String,
 	/// Markdown release notes. On the dev channel, only the commits newer than the running build.
 	pub release_notes: String,
+	/// SHA-256 of the asset, from the signed manifest of a self-hosted feed.
+	pub(crate) sha256: Option<[u8; 32]>,
 }
 
 /// Result of a successful update check.
@@ -134,6 +136,7 @@ fn update_available(
 		download_url,
 		signature_url,
 		release_notes,
+		sha256: None,
 	}))
 }
 
