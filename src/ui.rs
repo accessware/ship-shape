@@ -167,7 +167,7 @@ pub fn run_update_check_with_exit_handler(
 			Ok(UpdateCheckOutcome::UpToDate(version)) => tracing::info!(%version, "up to date"),
 			Err(e) => tracing::warn!(error = %e, "update check failed"),
 		}
-		wx_utils::post_to_ui(move || match outcome {
+		wx_tasks::post_to_ui(move || match outcome {
 			Ok(UpdateCheckOutcome::UpdateAvailable(result)) => offer_update(config, check, parent, result, on_exit),
 			Ok(UpdateCheckOutcome::UpToDate(version)) if trigger == CheckTrigger::Manual => {
 				show_up_to_date(parent, &version);
