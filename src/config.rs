@@ -45,6 +45,8 @@ impl Debug for DeclinedHandler {
 pub struct UpdaterConfig {
 	/// GitHub repository in `"owner/repo"` format.
 	pub github_repo: String,
+	/// HTTPS URL of a signed release manifest, when using a self-hosted feed.
+	pub release_feed_url: Option<String>,
 	/// App name used to derive asset file names.
 	/// On Windows a zip asset is expected to be `{app_name}.zip` and an installer
 	/// `{app_name}_setup.exe`. On Linux the equivalents are `{app_name}.tar.gz` and
@@ -99,6 +101,7 @@ impl UpdaterConfig {
 		let current_version = current_version.into();
 		Self {
 			github_repo: github_repo.into(),
+			release_feed_url: None,
 			user_agent: format!("{app_name}/{current_version}"),
 			app_name,
 			app_display_name: app_display_name.into(),
@@ -112,6 +115,20 @@ impl UpdaterConfig {
 			macos_relaunch_env: Vec::new(),
 			declined_handler: None,
 		}
+	}
+
+	/// Creates a config for a self-hosted HTTPS release feed.
+	#[must_use]
+	pub fn new_for_feed(
+		feed_url: impl Into<String>,
+		app_name: impl Into<String>,
+		app_display_name: impl Into<String>,
+		minisign_public_key: impl Into<String>,
+		current_version: impl Into<String>,
+	) -> Self {
+		let mut config = Self::new("", app_name, app_display_name, minisign_public_key, current_version);
+		config.release_feed_url = Some(feed_url.into());
+		config
 	}
 
 	/// Sets the commit hash of the running app. See [`UpdaterConfig::current_commit`].
