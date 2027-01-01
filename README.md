@@ -162,6 +162,12 @@ same bundle and user and neither the host nor helper process is alive. Unregiste
 symlinks, and stages containing `old.app` recovery backups are preserved. This avoids deleting
 another app's staging area, an active update, or the only recoverable copy after a failed swap.
 
+## Upgrading from 0.6
+
+- ship-shape now uses wx-utils 0.6. If your app uses wx-utils, move it to 0.6 too, or Cargo builds
+  two copies, and a download can show its progress window while the app shows one of its own. See
+  the [guide to moving from wx-utils 0.5](https://github.com/accessware/wx-utils/blob/master/CHANGELOG.md#move-from-wx-utils-05-to-06).
+
 ## Upgrading from 0.5
 
 - ship-shape now uses patois 0.3 and wx-utils 0.5. Move your app to patois 0.3 too, or Cargo
